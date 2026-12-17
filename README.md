@@ -1,6 +1,6 @@
 # Job Radar
 
-Veille d'offres d'emploi IA / data en Suisse romande, scoring par LLM, génération de CV + lettre de motivation adaptés à chaque offre (sans invention), suivi des candidatures. Interface web accessible via tunnel Cloudflare : **https://jobs.resolvae.ch**.
+Veille d'offres d'emploi IA / data en Suisse romande, scoring par LLM, génération de CV + lettre de motivation adaptés à chaque offre (sans invention), suivi des candidatures.
 
 ## Principe
 
