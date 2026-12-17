@@ -61,7 +61,6 @@ Créer `app/sources/<nom>.py` exposant `NAME`, `search(queries, locations, max_p
 ## Sécurité
 
 - Mot de passe unique (cookie HMAC signé 30 jours, 8 échecs / 15 min par IP).
-- Recommandé : ajouter **Cloudflare Access** sur `jobs.resolvae.ch` (Zero Trust → Applications) pour une seconde barrière (email OTP / Google).
 - La clé OpenRouter ne quitte jamais le serveur ; le profil (données personnelles) reste dans `data/jobradar.sqlite3`.
 
 ## Coûts LLM (indicatifs, Claude Sonnet via OpenRouter)
