@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_joblist.html" import joblist %}
+{% block content %}
+{% if profile_empty %}<div class="flash warn">Ton profil est vide : le scoring ne mesure que la pertinence IA des offres et la génération de CV est désactivée. <a href="/profile">Remplir le profil →</a></div>{% endif %}
+{% if followups %}
+<details class="card due collapsible" {% if followups | length <= 3 %}open{% endif %}>
+  <summary>🔔 Relances à faire <span class="muted small">{{ followups | length }} · <a href="/followups">tout voir →</a></span></summary>
+  <p class="muted small" style="margin:.2rem 0 .3rem">{{ followups | length }} candidature{{ 's' if followups | length > 1 }} sans réponse depuis {{ followups[0].since if followups | length == 1 else 'au moins une semaine' }}{{ ' jours' if followups | length == 1 }}</p>
+  <ul class="duelist">
+    {% for j in followups %}
+    <li>
+      <div class="du-main"><a class="title" href="/jobs/{{ j.id }}#suivi">{{ j.company }}</a> — {{ j.title }}
+        <div class="muted small">envoyée le {{ (j.applied_at or '')[:10] }} · J+{{ j.since }}{% if j.followup_count %} · relance n°{{ j.followup_count + 1 }}{% endif %}</div>
+        <div class="small contact">{% if j.contact %}👤 {{ j.contact }}{% else %}<span class="muted">contact inconnu</span> · <a href="{{ (j.recruiter_json or {}).get('search_url') or ('https://www.linkedin.com/search/results/people/?keywords=' ~ (j.company ~ ' recruiter') | urlencode) }}" target="_blank" rel="noopener">chercher sur LinkedIn ↗</a>{% endif %}</div>
+      </div>
+      <div class="du-acts">
+        <a class="btn small accent" href="/jobs/{{ j.id }}#outreach">Rédiger la relance</a>
+        <form method="post" action="/jobs/{{ j.id }}/followup" class="inline"><input type="hidden" name="action" value="done"><input type="hidden" name="back" value="/"><button class="btn small">✓ Relance faite</button></form>
+        <form method="post" action="/jobs/{{ j.id }}/followup" class="inline"><input type="hidden" name="action" value="snooze"><input type="hidden" name="days" value="3"><input type="hidden" name="back" value="/"><button class="btn small ghost" title="Reporter de 3 jours">+3 j</button></form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+<section class="kpis">
+  <div class="kpi"><div class="n">{{ kpis.new_today }}</div><div class="l">nouvelles aujourd'hui</div></div>
+  <div class="kpi accent"><div class="n">{{ kpis.shortlisted }}</div><div class="l">en shortlist</div></div>
+  <div class="kpi"><div class="n">{{ kpis.to_review }}</div><div class="l">docs à relire</div></div>
+  <div class="kpi"><div class="n">{{ kpis.ready }}</div><div class="l">prêtes à envoyer</div></div>
+  <div class="kpi"><div class="n">{{ kpis.applied }}</div><div class="l">candidatures envoyées</div></div>
+  <div class="kpi"><div class="n">{{ kpis.interview }}</div><div class="l">entretiens / offres</div></div>
+</section>
+
+<section class="grid2">
+  <div class="card">
+    <h2>Pipeline</h2>
+    <ol class="funnel">
+      {% set mx = (funnel | map(attribute=2) | max) or 1 %}
+      {% for key, label, n in funnel %}
+      <li><a href="/jobs?status={{ key }}"><span class="bar" style="--w: {{ (n / mx * 100) | round }}%"></span><span class="lbl">{{ label }}</span><span class="val">{{ n }}</span></a></li>
+      {% endfor %}
+    </ol>
+    <p class="muted small">{{ kpis.total }} offres en base au total. {% if next_run %}Prochain scan automatique : {{ next_run }}.{% else %}Scan automatique désactivé.{% endif %}</p>
+  </div>
+  <div class="card">
+    <h2>Nouvelles offres (14 jours)</h2>
+    <div class="spark">
+      {% set wm = (weekly | map(attribute='n') | max) or 1 %}
+      {% for w in weekly %}<div class="col" style="--h: {{ (w.n / wm * 100) | round }}%" title="{{ w.d }} : {{ w.n }}"><span>{{ w.n }}</span></div>{% endfor %}
+      {% if not weekly %}<p class="muted">Aucune donnée : lance un premier scan.</p>{% endif %}
+    </div>
+    <h3>Derniers scans</h3>
+    <table class="tbl compact scans-mini">
+      {% for s in scans %}<tr><td><a href="/scans#scan-{{ s.id }}">{{ s.started_at[:16] | replace('T',' ') }}</a></td><td><span class="pill {{ s.status }}">{{ s.status }}</span></td><td>{{ s.inserted }} nouvelles · {{ s.scored }} scorées · {{ s.shortlisted }} shortlist</td></tr>{% endfor %}
+      {% if not scans %}<tr><td class="muted">Aucun scan pour l'instant.</td></tr>{% endif %}
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Meilleures offres à traiter <a class="muted small" href="/jobs?status=shortlisted">voir tout →</a></h2>
+  {% if contacts_running or contacts_pending %}
+  <div class="row" style="margin:-.3rem 0 .5rem">
+    {% if contacts_running %}<span class="pill live">contacts RH : recherche en cours ({{ contacts_running }})</span>{% endif %}
+    {% if contacts_pending %}<form method="post" action="/recruiters/find-shortlist" class="inline"><input type="hidden" name="back" value="/"><button class="btn small ghost">👤 Chercher les contacts RH des {{ contacts_pending }} offre{{ 's' if contacts_pending > 1 }} en shortlist sans contact</button></form>{% endif %}
+  </div>
+  {% endif %}
+  {{ joblist(top) }}
+</section>
+{% if to_review %}
+<section class="card">
+  <h2>Documents générés à relire <a class="muted small" href="/jobs?status=generated">voir tout →</a></h2>
+  {{ joblist(to_review) }}
+</section>
+{% endif %}
+{% if ready %}
+<section class="card">
+  <h2>Validées — à envoyer <a class="muted small" href="/jobs?status=ready">voir tout →</a></h2>
+  {{ joblist(ready) }}
+</section>
+{% endif %}
+{% endblock %}

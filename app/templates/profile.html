@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Profil — Job Radar{% endblock %}
+{% block content %}
+<div class="grid2 wide">
+  <div class="card">
+    <h2>Mon profil (source de vérité)</h2>
+    <p class="muted small">Tout ce que le générateur a le droit d'écrire dans un CV ou une lettre doit figurer ici. Plus c'est précis et chiffré, meilleurs sont les documents. Rien n'est inventé au-delà de ce texte ; l'audit signale toute affirmation non soutenue.</p>
+    <form method="post" action="/profile">
+      <textarea name="markdown" class="editor tall" spellcheck="false" placeholder="Colle ou rédige ton profil en Markdown…">{{ profile }}</textarea>
+      <div class="row"><button class="btn primary">Enregistrer</button><a class="btn ghost" href="/profile/preview-cv" target="_blank">Aperçu avec le gabarit CV ↗</a>
+      {% if not profile.strip() %}<button type="button" class="btn ghost" onclick="document.querySelector('[name=markdown]').value=document.getElementById('tpl').textContent">Insérer le gabarit</button>{% endif %}</div>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Importer un CV existant</h3>
+    <p class="muted small">PDF, DOCX, Markdown ou texte : le texte extrait est ajouté à la fin du profil, à restructurer ensuite.</p>
+    <form method="post" action="/profile/upload" enctype="multipart/form-data" class="row">
+      <input type="file" name="file" accept=".pdf,.docx,.md,.txt" required><button class="btn">Importer</button>
+    </form>
+    <h3>Gabarit conseillé</h3>
+    <pre id="tpl" class="log small">{{ template }}</pre>
+  </div>
+</div>
+{% endblock %}

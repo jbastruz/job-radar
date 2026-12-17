@@ -1,0 +1,49 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>{{ title }}</title>
+<style>
+  /* Gabarit lettre de motivation : lettre d'affaires classique (expéditeur, destinataire, date, objet, corps, signature). Texte réel partout. */
+  @page { size: A4; margin: 16mm 19mm 16mm 19mm; }
+  :root { --ink: #1f2430; --muted: #5b6472; --accent: {{ accent }}; --accent-dark: {{ accent_dark }}; --rule: {{ accent_rule }}; }
+  * { box-sizing: border-box; }
+  body { font-family: "Lato", "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  p { margin: 0 0 10px; }
+  strong { color: var(--accent-dark); }
+  a { color: inherit; text-decoration: none; }
+
+  .sender { padding-bottom: 7px; border-bottom: 2px solid var(--accent); margin-bottom: 18px; }
+  .sender .name { font-size: 15pt; font-weight: 900; color: var(--accent-dark); letter-spacing: -0.01em; line-height: 1.2; }
+  .sender .line { color: var(--muted); font-size: 9.6pt; line-height: 1.4; }
+
+  .meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 18px; }
+  .recipient { line-height: 1.45; }
+  .recipient .name { font-weight: 700; color: var(--accent-dark); }
+  .date { text-align: right; color: var(--muted); white-space: nowrap; }
+
+  .objet { font-weight: 700; color: var(--accent-dark); margin: 0 0 16px; padding-left: 10px; border-left: 3px solid var(--accent); }
+  .body p { text-align: justify; hyphens: auto; -webkit-hyphens: auto; margin: 0 0 11px; }
+  .body ul { margin: 0 0 11px; padding-left: 18px; }
+  .body li { margin: 0 0 4px; text-align: justify; }
+  .body li::marker { color: var(--accent); }
+  .body p.salutation { text-align: left; margin-bottom: 12px; }
+  .signature { margin-top: 20px; }
+  .signature .name { font-weight: 700; color: var(--accent-dark); }
+  .signature .line { color: var(--muted); font-size: 9.6pt; }
+
+  /* Repli générique (lettre sans structure reconnue) */
+  .generic p { text-align: justify; }
+</style></head><body>
+{% if letter %}
+<div class="sender">
+  <div class="name">{{ letter.sender[0] | safe }}</div>
+  {% for l in letter.sender[1:] %}<div class="line">{{ l | safe }}</div>{% endfor %}
+</div>
+<div class="meta">
+  <div class="recipient">{% for l in letter.recipient %}<div class="{{ 'name' if loop.first }}">{{ l | safe }}</div>{% endfor %}</div>
+  <div class="date">{{ letter.date | safe }}</div>
+</div>
+{% if letter.objet %}<p class="objet">{{ letter.objet | safe }}</p>{% endif %}
+<div class="body">{{ letter.body | safe }}</div>
+{% if letter.signature %}<div class="signature">{% for l in letter.signature %}<div class="{{ 'name' if loop.first else 'line' }}">{{ l | safe }}</div>{% endfor %}</div>{% endif %}
+{% else %}
+<div class="generic">{{ body | safe }}</div>
+{% endif %}
+</body></html>

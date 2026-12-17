@@ -1,0 +1,11 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Job Radar — connexion</title><link rel="stylesheet" href="/static/app.css?v={{ v }}"></head>
+<body class="center">
+<form method="post" action="/login" class="card login">
+  <h1><span class="dot"></span> Job Radar</h1>
+  <p class="muted">Veille et candidatures IA · Suisse romande</p>
+  {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <label>Mot de passe<input type="password" name="password" autofocus required autocomplete="current-password"></label>
+  <button class="btn primary">Entrer</button>
+</form>
+</body></html>

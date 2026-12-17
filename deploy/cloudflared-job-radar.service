@@ -1,0 +1,15 @@
+# ~/.config/systemd/user/cloudflared-job-radar.service
+# Tunnel Cloudflare dédié — jobs.resolvae.ch → 127.0.0.1:8765.
+# Tunnel séparé de resolvae-demo pour ne jamais avoir à toucher/redémarrer celui-ci.
+[Unit]
+Description=Tunnel Cloudflare — jobs.resolvae.ch (Job Radar)
+After=network-online.target job-radar.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate --config /home/jbastruz/01-Projets/job-radar/deploy/cloudflared.yml tunnel run
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

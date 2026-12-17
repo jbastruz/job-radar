@@ -1,0 +1,15 @@
+{
+  "name": "Job Radar",
+  "short_name": "Job Radar",
+  "description": "Veille d'offres IA et candidatures",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#1f4e79",
+  "lang": "fr",
+  "icons": [
+    {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

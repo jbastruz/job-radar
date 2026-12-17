@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Relances — Job Radar{% endblock %}
+{% block content %}
+<div class="jobhead"><div><h1>Relances</h1><p class="sub muted">Candidatures envoyées sans réponse : l'app te rappelle après {{ s.followup_days }} jours{% if email_ok and s.followup_email %}, ici et par e-mail à {{ email_to }} (vérification quotidienne vers {{ '%02d' % s.followup_hour }}h{% if next_check %}, prochaine : {{ next_check }}{% endif %}){% else %}, ici (e-mail {{ 'désactivé' if email_ok else 'non configuré' }} — voir Réglages){% endif %}. Tu rédiges et envoies toi-même.</p></div>
+  {% if email_ok and due %}<form method="post" action="/followups/send-now"><button class="btn small ghost">Renvoyer le rappel par e-mail</button></form>{% endif %}
+</div>
+
+<section class="card {{ 'due' if due }}">
+  <h2>À faire maintenant <span class="muted small">{{ due | length }}</span></h2>
+  {% if due %}
+  <ul class="duelist">
+    {% for j in due %}
+    <li>
+      <div class="du-main"><a class="title" href="/jobs/{{ j.id }}#suivi">{{ j.company }}</a> — {{ j.title }}
+        <div class="muted small">envoyée le {{ (j.applied_at or '')[:10] }} · J+{{ j.since }}{% if j.followup_count %} · relance n°{{ j.followup_count + 1 }}{% endif %}{% if j.followup_notified_at %} · rappel e-mail le {{ j.followup_notified_at[:10] }}{% endif %}</div>
+        <div class="small contact">{% if j.contact %}👤 {{ j.contact }}{% if j.recruiter_email %} · <a href="mailto:{{ j.recruiter_email }}">écrire ↗</a>{% endif %}{% else %}<span class="muted">contact inconnu</span> · <a href="{{ (j.recruiter_json or {}).get('search_url') or ('https://www.linkedin.com/search/results/people/?keywords=' ~ (j.company ~ ' recruiter') | urlencode) }}" target="_blank" rel="noopener">chercher sur LinkedIn ↗</a>{% endif %}</div>
+      </div>
+      <div class="du-acts">
+        <a class="btn small accent" href="/jobs/{{ j.id }}#outreach">Rédiger la relance</a>
+        <form method="post" action="/jobs/{{ j.id }}/followup" class="inline"><input type="hidden" name="action" value="done"><input type="hidden" name="back" value="/followups"><button class="btn small">✓ Faite</button></form>
+        <form method="post" action="/jobs/{{ j.id }}/followup" class="inline"><input type="hidden" name="action" value="snooze"><input type="hidden" name="days" value="3"><input type="hidden" name="back" value="/followups"><button class="btn small ghost">+3 j</button></form>
+        <form method="post" action="/jobs/{{ j.id }}/followup" class="inline"><input type="hidden" name="action" value="stop"><input type="hidden" name="back" value="/followups"><button class="btn small ghost" title="Plus de rappel pour cette offre">✕</button></form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Rien à relancer pour l'instant.</p>{% endif %}
+</section>
+
+<section class="grid2">
+  <div class="card">
+    <h2>À venir <span class="muted small">{{ upcoming | length }}</span></h2>
+    <table class="tbl compact">
+      {% for j in upcoming %}<tr><td class="muted small" style="white-space:nowrap">{{ j.followup_at[:10] }}</td><td><a class="title" href="/jobs/{{ j.id }}#suivi">{{ j.company }}</a><div class="muted small">{{ j.title }} · envoyée le {{ (j.applied_at or '')[:10] }}</div>{% if j.contact %}<div class="small">👤 {{ j.contact }}</div>{% endif %}</td></tr>
+      {% else %}<tr><td class="muted">Aucune candidature en attente.</td></tr>{% endfor %}
+    </table>
+  </div>
+  <div class="card">
+    <h2>En cours (entretien / offre) <span class="muted small">{{ waiting | length }}</span></h2>
+    <table class="tbl compact">
+      {% for j in waiting %}<tr><td><span class="pill st-{{ j.status }}">{{ STATUS_LABELS.get(j.status) }}</span></td><td><a class="title" href="/jobs/{{ j.id }}">{{ j.company }}</a><div class="muted small">{{ j.title }}</div></td></tr>
+      {% else %}<tr><td class="muted">—</td></tr>{% endfor %}
+    </table>
+    <h3>Relances faites</h3>
+    <ul class="timeline">{% for e in done %}<li><span class="muted small">{{ e.at[:10] }}</span> <a href="/jobs/{{ e.id }}">{{ e.company }}</a> — {{ e.detail }}</li>{% else %}<li class="muted">Aucune pour l'instant.</li>{% endfor %}</ul>
+  </div>
+</section>
+{% endblock %}

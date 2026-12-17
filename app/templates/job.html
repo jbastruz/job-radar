@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} — Job Radar{% endblock %}
+{% block content %}
+{% set sc = job.score_json or {} %}
+<div class="jobhead">
+  <div>
+    <a class="muted small" href="/jobs">← Offres</a>
+    <h1>{{ job.title }}</h1>
+    <p class="sub">{{ job.company }} · {{ job.location }}{% if job.employment_type %} · {{ job.employment_type }}{% endif %}{% if job.salary %} · {{ job.salary }}{% endif %} · <span class="muted">{{ SOURCE_LABELS.get(job.source, job.source) }}{% if job.published_at %}, publiée le {{ job.published_at }}{% endif %}</span></p>
+  </div>
+  <div class="scorebox">
+    {% if job.score is not none %}<span class="score big s{{ (job.score // 10) * 10 }}">{{ job.score }}</span>{% else %}<span class="score big none">–</span>{% endif %}
+    <span class="pill st-{{ job.status }}">{{ STATUS_LABELS.get(job.status, job.status) }}</span>
+  </div>
+</div>
+
+<div class="actions card">
+  <div class="links">
+    <a class="btn primary" href="{{ job.apply_url or job.url }}" target="_blank" rel="noopener">Ouvrir la page de candidature ↗</a>
+    {% if job.url and job.url != job.apply_url %}<a class="btn ghost small" href="{{ job.url }}" target="_blank" rel="noopener">Annonce d'origine ↗</a>{% endif %}
+    {% for u in (job.alt_urls or []) %}<a class="btn ghost small" href="{{ u }}" target="_blank" rel="noopener">Doublon {{ loop.index }} ↗</a>{% endfor %}
+  </div>
+  <span class="spacer"></span>
+  <div class="acts">
+  {% if job.status in ('new','scored','filtered','ignored') %}
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="shortlisted"><button class="btn">★ Shortlister</button></form>
+  {% endif %}
+  {% if job.status in ('shortlisted','scored','new') %}
+    <form method="post" action="/jobs/{{ job.id }}/generate" class="inline"><button class="btn accent" {{ 'disabled' if is_generating or profile_empty }}>{{ 'Génération en cours…' if is_generating else 'Générer CV + lettre' }}</button></form>
+  {% endif %}
+  {% if job.status == 'generated' %}
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="ready"><button class="btn accent">✓ Valider les documents</button></form>
+  {% endif %}
+  {% if job.status == 'ready' %}
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="applied"><button class="btn accent">📨 Candidature envoyée</button></form>
+  {% endif %}
+  {% if job.status == 'applied' %}
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="interview"><button class="btn">Entretien obtenu</button></form>
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="rejected"><button class="btn ghost">Refus</button></form>
+  {% endif %}
+  {% if job.status == 'interview' %}
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="offer"><button class="btn accent">Offre reçue</button></form>
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="rejected"><button class="btn ghost">Refus</button></form>
+  {% endif %}
+  {% if job.status not in ('ignored','archived','applied','interview','offer','rejected') %}
+    <form method="post" action="/jobs/{{ job.id }}/status" class="inline"><input type="hidden" name="status" value="ignored"><button class="btn ghost">Ignorer</button></form>
+  {% endif %}
+  <details class="inline more"><summary class="btn ghost small">Autre statut…</summary>
+    <form method="post" action="/jobs/{{ job.id }}/status" class="row"><select name="status">{% for k, l in STATUSES %}<option value="{{ k }}" {{ 'selected' if k == job.status }}>{{ l }}</option>{% endfor %}</select><button class="btn small">OK</button></form>
+    <form method="post" action="/jobs/{{ job.id }}/rescore" class="inline"><button class="btn ghost small">Re-scorer</button></form>
+  </details>
+  </div>
+</div>
+{% if is_generating %}<div class="flash" data-poll="{{ job.id }}">Opération en cours — cette page se rafraîchira automatiquement.</div>{% endif %}
+
+{% if followup.show %}
+<details id="suivi" class="card collapsible {{ 'due' if followup.due }}" {{ 'open' if followup.due }}>
+  <summary>Suivi de candidature{% if followup.due %} <span class="pill due">relance à faire</span>{% endif %}{% if job.followup_count %} <span class="muted small">{{ job.followup_count }} relance{{ 's' if job.followup_count > 1 }} faite{{ 's' if job.followup_count > 1 }}</span>{% endif %}</summary>
+  <p class="muted small" style="margin:0 0 .4rem">Candidature envoyée le <b>{{ (job.applied_at or '?')[:10] }}</b> (J+{{ followup.since }}){% if job.followup_count %} · {{ job.followup_count }} relance{{ 's' if job.followup_count > 1 }} faite{{ 's' if job.followup_count > 1 }}{% if job.followup_done_at %}, dernière le {{ job.followup_done_at[:10] }}{% endif %}{% endif %}.</p>
+  {% if job.status == 'applied' %}
+  {% if followup.due %}
+    <p class="verdict">Sans réponse depuis {{ followup.since }} jours : c'est le moment de relancer{% if job.recruiter_name %} {{ job.recruiter_name }}{% endif %}.</p>
+  {% elif job.followup_at %}
+    <p>Prochain rappel de relance le <b>{{ job.followup_at[:10] }}</b>{% if job.followup_notified_at %} <span class="muted small">(dernier e-mail de rappel : {{ job.followup_notified_at[:10] }})</span>{% endif %}.</p>
+  {% else %}
+    <p class="muted">Aucun rappel programmé pour cette offre.</p>
+  {% endif %}
+  <div class="row" style="margin-top:.3rem">
+    {% if followup.due %}<a class="btn accent small" href="#outreach" onclick="document.querySelector('.outreach-form select').value='{{ 'followup' if job.recruiter_email or not job.recruiter_linkedin else 'followup_linkedin' }}'">Rédiger la relance ↓</a>{% endif %}
+    <form method="post" action="/jobs/{{ job.id }}/followup" class="inline"><input type="hidden" name="action" value="done"><button class="btn small" title="Note la relance et reprogramme un rappel dans {{ followup.days }} jours">✓ Relance faite</button></form>
+    <form method="post" action="/jobs/{{ job.id }}/followup" class="inline"><input type="hidden" name="action" value="done_stop"><button class="btn small ghost" title="Note la relance, sans nouveau rappel">✓ Faite, dernier rappel</button></form>
+    {% if job.followup_at %}
+      <form method="post" action="/jobs/{{ job.id }}/followup" class="inline"><input type="hidden" name="action" value="snooze"><input type="hidden" name="days" value="3"><button class="btn small ghost">Reporter +3 j</button></form>
+      <form method="post" action="/jobs/{{ job.id }}/followup" class="inline"><input type="hidden" name="action" value="stop"><button class="btn small ghost">Annuler le rappel</button></form>
+    {% else %}
+      <form method="post" action="/jobs/{{ job.id }}/followup" class="inline"><input type="hidden" name="action" value="set"><input type="hidden" name="days" value="{{ followup.days }}"><button class="btn small ghost">Programmer un rappel (J+{{ followup.days }})</button></form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">Statut « {{ STATUS_LABELS.get(job.status) }} » : plus de rappel de relance.</p>
+  {% endif %}
+</details>
+{% endif %}
+
+{% if contacts.show %}
+{% set rj = job.recruiter_json or {} %}
+{% set web = contacts.web or {} %}
+<section id="contacts" class="card">
+  <h2>Contacts RH {% if job.recruiter_name or job.recruiter_email %}<span class="pill st-applied">👤 {{ job.recruiter_name or job.recruiter_email }}</span>{% elif web.contacts %}<span class="pill st-shortlisted">{{ web.contacts | length }} proposé{{ 's' if web.contacts | length > 1 }}</span>{% endif %}</h2>
+  <div class="grid2">
+    <div>
+      <h4 style="margin-top:0">Contact retenu {% if rj.confidence and rj.confidence != 'none' and rj.name %}<span class="muted">(trouvé dans l'annonce, confiance {{ rj.confidence }}{% if rj.is_agency %}, cabinet de recrutement{% endif %})</span>{% endif %}</h4>
+      <form method="post" action="/jobs/{{ job.id }}/recruiter" class="contact-form">
+        <div class="row2">
+          <input name="name" placeholder="Nom" value="{{ job.recruiter_name or '' }}" maxlength="120">
+          <input name="role" placeholder="Rôle (Talent Acquisition, HRBP…)" value="{{ job.recruiter_role or '' }}" maxlength="120">
+        </div>
+        <div class="row2">
+          <input name="email" type="email" placeholder="E-mail" value="{{ job.recruiter_email or '' }}" maxlength="200">
+          <input name="phone" placeholder="Téléphone" value="{{ job.recruiter_phone or '' }}" maxlength="60">
+        </div>
+        <input name="linkedin" type="url" placeholder="URL LinkedIn" value="{{ job.recruiter_linkedin or '' }}" maxlength="300">
+        {% set guessed = [] %}{% for c in web.contacts or [] %}{% if job.recruiter_email and c.email_guess == job.recruiter_email %}{% set _ = guessed.append(c) %}{% endif %}{% endfor %}
+        {% if guessed %}<p class="muted small" style="margin:.1rem 0 .3rem">⚠ E-mail <b>déduit</b> du format d'adresse de l'entreprise ({{ guessed[0].email_basis }}) : non vérifié, un rebond est possible.</p>{% endif %}
+        <div class="row" style="margin-top:.4rem">
+          <button class="btn small">Enregistrer le contact</button>
+          {% if job.recruiter_email %}<a class="btn small ghost" href="mailto:{{ job.recruiter_email }}?subject={{ (('Suivi de ma candidature – ' if job.status in ('applied','interview','offer','rejected') else 'Candidature – ') ~ job.title) | urlencode }}">✉ Écrire ↗</a>{% endif %}
+          {% if job.recruiter_linkedin %}<a class="btn small ghost" href="{{ job.recruiter_linkedin }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% endif %}
+        </div>
+      </form>
+      <p class="muted small" style="margin:.5rem 0 0">
+        {% if rj.generic_email and not job.recruiter_email %}Adresse générique du recrutement : <a href="mailto:{{ rj.generic_email }}">{{ rj.generic_email }}</a> · {% endif %}
+        {% if rj.evidence %}« {{ rj.evidence }} » · {% endif %}
+        {% if web.careers_url %}<a href="{{ web.careers_url }}" target="_blank" rel="noopener">Page carrières ↗</a> · {% endif %}
+        <a href="{{ rj.search_url or ('https://www.linkedin.com/search/results/people/?keywords=' ~ (job.company ~ ' recruiter OR \"talent acquisition\"') | urlencode) }}" target="_blank" rel="noopener">Chercher un recruteur de {{ job.company }} sur LinkedIn ↗</a>
+      </p>
+      <div class="row" style="margin-top:.4rem">
+        <form method="post" action="/jobs/{{ job.id }}/recruiter/find" class="inline"><input type="hidden" name="web" value="1"><button class="btn small {{ 'ghost' if web.searched_at else 'accent' }}" {{ 'disabled' if is_generating }}>{{ 'Relancer la recherche' if web.searched_at else 'Chercher les contacts RH' }} (annonce + web, ~3 ct)</button></form>
+        <form method="post" action="/jobs/{{ job.id }}/recruiter/find" class="inline"><input type="hidden" name="web" value="0"><button class="btn small ghost" {{ 'disabled' if is_generating }}>Annonce seule (~1 ct)</button></form>
+      </div>
+    </div>
+    <div>
+      <h4 style="margin-top:0">Trouvés sur le web {% if web.searched_at %}<span class="muted small">({{ web.searched_at[:10] }}{% if web.citations %}, {{ web.citations | length }} résultat{{ 's' if web.citations | length > 1 }}{% endif %}{% if web.cost %}, {{ '%.1f' % (web.cost * 100) }} ct{% endif %}{% if web.is_agency %}, cabinet de recrutement{% endif %})</span>{% endif %}</h4>
+      {% if contacts.searching %}
+        <p class="muted">Recherche en cours (annonce + web)… la page se rafraîchit automatiquement.</p>
+      {% elif web.error %}
+        <p class="muted">Recherche web en échec : {{ web.error }}</p>
+      {% elif web.contacts %}
+        <ul class="contacts">
+          {% for c in web.contacts %}
+          <li>
+            <div><b>{{ c.name }}</b>{% if c.role %} · {{ c.role }}{% endif %}
+              {% if c.verified %}<span class="tag ok" title="Nom présent dans la source citée par le moteur de recherche">vérifié</span>{% else %}<span class="tag miss" title="Ouvre la source pour confirmer avant d'utiliser ce contact">à vérifier</span>{% endif %}
+              <span class="muted small">confiance {{ c.confidence }}</span></div>
+            {% if c.why %}<div class="muted small">{{ c.why }}</div>{% endif %}
+            <div class="row" style="margin-top:.25rem">
+              {% if c.linkedin %}<a class="btn small ghost" href="{{ c.linkedin }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% endif %}
+              {% if c.source_url and c.source_url != c.linkedin %}<a class="btn small ghost" href="{{ c.source_url }}" target="_blank" rel="noopener">Source{% if c.source_host %} ({{ c.source_host }}){% endif %} ↗</a>{% endif %}
+              {% if c.email %}<a class="btn small ghost" href="mailto:{{ c.email }}" title="Adresse présente dans une source">✉ {{ c.email }}</a>
+              {% elif c.email_guess %}<a class="btn small ghost" href="mailto:{{ c.email_guess }}" title="Adresse déduite : {{ c.email_basis }}">✉ {{ c.email_guess }} <span class="tag miss" style="margin:0 0 0 .2rem">déduit</span></a>{% endif %}
+              {% if job.recruiter_name != c.name %}<form method="post" action="/jobs/{{ job.id }}/recruiter/pick" class="inline"><input type="hidden" name="idx" value="{{ loop.index0 }}"><button class="btn small {{ 'accent' if not job.recruiter_name and loop.first }}">Utiliser ce contact</button></form>{% else %}<span class="tag ok">retenu</span>{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% set ep = web.email_pattern or {} %}
+        <p class="muted small" style="margin:.4rem 0 0">
+          {% if ep.domain %}Format d'adresse {{ job.company }} : <b>{{ ep.pattern }}@{{ ep.domain }}</b> ({{ ep.basis }}{% if ep.n_examples %}, {{ ep.n_examples }} adresse{{ 's' if ep.n_examples > 1 }} vue{{ 's' if ep.n_examples > 1 }}{% endif %}{% if ep.mx %}, domaine MX ok{% elif ep.mx is sameas false %}, <b>pas de MX</b>{% endif %}{% if ep.source_url %}, <a href="{{ ep.source_url }}" target="_blank" rel="noopener">source ↗</a>{% endif %}){% if ep.examples %} — ex. {{ ep.examples[:2] | join(', ') }}{% endif %}.
+          {% elif ep.error %}Format d'adresse introuvable : {{ ep.error }}.{% elif ep %}Format d'adresse introuvable.{% endif %}
+          Contacts extraits de pages publiques (LinkedIn, site de l'entreprise). Vérifie la source avant d'écrire : rien n'est inventé, mais un homonyme reste possible ; un e-mail « déduit » n'est pas vérifié.
+          <form method="post" action="/jobs/{{ job.id }}/recruiter/emails" class="inline"><button class="btn small ghost" {{ 'disabled' if is_generating }}>{{ 'Relancer la déduction des e-mails' if ep else 'Déduire les e-mails' }} (~1 ct)</button></form>
+        </p>
+      {% elif web.searched_at %}
+        <p class="muted">Aucun contact RH identifiable dans les résultats web pour {{ job.company }}.</p>
+      {% else %}
+        <p class="muted">Pas encore de recherche web pour cette offre{% if not contacts.web_enabled %} (recherche web désactivée dans les réglages){% endif %}.</p>
+      {% endif %}
+      {% if web.citations %}
+        <details class="small" style="margin-top:.4rem"><summary class="muted">Sources consultées ({{ web.citations | length }})</summary>
+          <ul class="muted small">{% for ct in web.citations %}<li><a href="{{ ct.url }}" target="_blank" rel="noopener">{{ ct.title or ct.url }}</a></li>{% endfor %}</ul>
+        </details>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<div class="grid2 detail">
+  <div class="card">
+    <h2>Analyse</h2>
+    {% if sc %}
+      <p class="verdict">{{ sc.verdict }}</p>
+      <ul class="reasons">{% for r in sc.reasons or [] %}<li>{{ r }}</li>{% endfor %}</ul>
+      <div class="skills">
+        <div><h4>Atouts du profil</h4>{% for s in sc.matched_skills or [] %}<span class="tag ok">{{ s }}</span>{% else %}<span class="muted small">—</span>{% endfor %}</div>
+        <div><h4>Manques</h4>{% for s in sc.missing_skills or [] %}<span class="tag miss">{{ s }}</span>{% else %}<span class="muted small">—</span>{% endfor %}</div>
+        {% if sc.red_flags %}<div><h4>Points bloquants</h4>{% for s in sc.red_flags %}<span class="tag red">{{ s }}</span>{% endfor %}</div>{% endif %}
+      </div>
+      <p class="muted small">Langue : {{ sc.language }} · Séniorité : {{ sc.seniority }} · Poste IA : {{ 'oui' if sc.is_ai_role else 'non' }} · scoré le {{ (job.scored_at or '')[:16] | replace('T',' ') }}</p>
+    {% else %}<p class="muted">Pas encore scorée.</p>{% endif %}
+    <h3>Notes</h3>
+    <form method="post" action="/jobs/{{ job.id }}/notes"><textarea name="notes" class="editor short" placeholder="Contacts, relances, impressions…">{{ job.notes or '' }}</textarea><button class="btn small">Enregistrer les notes</button></form>
+    <h3>Historique</h3>
+    <ul class="timeline">{% for e in events %}<li><span class="muted small">{{ e.at[:16] | replace('T',' ') }}</span> <b>{{ e.type }}</b> {{ e.detail }}</li>{% endfor %}</ul>
+  </div>
+  <div class="card">
+    <h2>Description de l'offre</h2>
+    <div class="desc" data-collapsible>{{ job.description or '(description indisponible — ouvre l\'annonce d\'origine)' }}</div>
+    <button type="button" class="btn ghost small mob readmore" data-readmore hidden>Lire la suite</button>
+  </div>
+</div>
+
+<section id="docs" class="card">
+  <h2>Documents de candidature</h2>
+  {% if job.cv_md or job.letter_md %}
+    {% set au = job.audit_json or {} %}
+    <div class="row wrap">
+      <a class="btn" href="/jobs/{{ job.id }}/pdf/cv" target="_blank">⬇ CV PDF</a>
+      <a class="btn" href="/jobs/{{ job.id }}/pdf/letter" target="_blank">⬇ Lettre PDF</a>
+      <span class="muted small">générés le {{ (job.generated_at or '')[:16] | replace('T',' ') }} · langue {{ job.language }}</span>
+      <span class="spacer"></span>
+      <form method="post" action="/jobs/{{ job.id }}/generate" class="inline" onsubmit="return confirm('Régénérer le CV écrasera la version actuelle. Continuer ?')"><input type="hidden" name="only" value="cv"><button class="btn ghost small" {{ 'disabled' if is_generating }}>Régénérer le CV</button></form>
+      <form method="post" action="/jobs/{{ job.id }}/generate" class="inline" onsubmit="return confirm('Régénérer la lettre écrasera la version actuelle. Continuer ?')"><input type="hidden" name="only" value="letter"><button class="btn ghost small" {{ 'disabled' if is_generating }}>Régénérer la lettre</button></form>
+    </div>
+    {% for kind, label in [('cv','CV'),('letter','Lettre')] %}{% set a = au.get(kind) or {} %}
+      {% if a %}<div class="audit {{ a.overall }}"><b>Audit d'honnêteté — {{ label }} : {{ a.overall }}</b> <span class="muted">{{ a.comment }}</span>
+        {% if a.unsupported_claims %}<ul>{% for c in a.unsupported_claims %}<li><span class="sev {{ c.severity }}">{{ c.severity }}</span> « {{ c.claim }} » — {{ c.issue }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+    {% endfor %}
+    <form method="post" action="/jobs/{{ job.id }}/docs" class="docs">
+      <div class="tabs" data-tabs>
+        <button type="button" class="on" data-tab="cv">CV</button><button type="button" data-tab="letter">Lettre de motivation</button>
+      </div>
+      <div class="pane on" data-pane="cv">
+        <div class="mob row"><a class="btn small" href="/jobs/{{ job.id }}/preview/cv" target="_blank">Aperçu CV ↗</a><a class="btn small ghost" href="/jobs/{{ job.id }}/pdf/cv" target="_blank">PDF ↗</a></div>
+        <div class="split"><textarea name="cv_md" class="editor tall" spellcheck="false" autocapitalize="off" autocorrect="off" data-preview="cv">{{ job.cv_md or '' }}</textarea><iframe class="preview desk" loading="lazy" src="/jobs/{{ job.id }}/preview/cv" title="Aperçu CV"></iframe></div>
+      </div>
+      <div class="pane" data-pane="letter">
+        <div class="mob row"><a class="btn small" href="/jobs/{{ job.id }}/preview/letter" target="_blank">Aperçu lettre ↗</a><a class="btn small ghost" href="/jobs/{{ job.id }}/pdf/letter" target="_blank">PDF ↗</a></div>
+        <div class="split"><textarea name="letter_md" class="editor tall" spellcheck="false" autocapitalize="off" autocorrect="off" data-preview="letter">{{ job.letter_md or '' }}</textarea><iframe class="preview desk" loading="lazy" src="/jobs/{{ job.id }}/preview/letter" title="Aperçu lettre"></iframe></div>
+      </div>
+      <div class="row"><button class="btn primary">Enregistrer et régénérer les PDF</button><label class="check"><input type="checkbox" name="reaudit" value="1"> relancer l'audit d'honnêteté</label><span class="muted small">L'aperçu se met à jour après enregistrement.</span></div>
+    </form>
+  {% else %}
+    <p class="muted">Aucun document. {% if profile_empty %}Remplis d'abord <a href="/profile">ton profil</a>.{% else %}Clique sur « Générer CV + lettre » : le CV et la lettre sont rédigés uniquement à partir de ton profil, puis audités pour repérer toute affirmation non soutenue.{% endif %}</p>
+  {% endif %}
+</section>
+
+<section id="outreach" class="card">
+  <h2>Message d'approche</h2>
+  <p class="muted small">À envoyer toi-même, après avoir postulé par le canal officiel, à un recruteur, au consultant du cabinet ou au futur manager. Les canaux « Relance » servent au suivi une semaine après la candidature. Rédigé uniquement à partir de ton profil, puis audité. L'app n'envoie rien.</p>
+  <form method="post" action="/jobs/{{ job.id }}/outreach" class="row outreach-form">
+    <select name="channel">
+      {% set default_channel = job.outreach_channel or ('followup' if followup and followup.due else 'email') %}
+      {% for k, l in [('email', 'E-mail'), ('linkedin', 'Message LinkedIn'), ('linkedin_note', "Note d'invitation LinkedIn (200 car.)"), ('followup', 'Relance e-mail (après ~1 semaine)'), ('followup_linkedin', 'Relance LinkedIn')] %}<option value="{{ k }}" {{ 'selected' if default_channel == k }}>{{ l }}</option>{% endfor %}
+    </select>
+    <input name="recipient" placeholder="Destinataire (nom, rôle) — optionnel" value="{{ job.outreach_to or (job.recruiter_name ~ (' (' ~ job.recruiter_role ~ ')' if job.recruiter_role else '') if job.recruiter_name else '') }}" maxlength="200">
+    <button class="btn {{ 'ghost' if job.outreach_md else 'accent' }}" {{ 'disabled' if is_generating or profile_empty }} {% if job.outreach_md %}onclick="return confirm('Régénérer écrasera le message actuel. Continuer ?')"{% endif %}>{{ 'Régénérer' if job.outreach_md else 'Rédiger le message' }}</button>
+  </form>
+  {% if job.outreach_md %}
+    {% set oa = job.outreach_audit or {} %}
+    {% if oa %}<div class="audit {{ oa.overall }}"><b>Audit d'honnêteté — message : {{ oa.overall }}</b> <span class="muted">{{ oa.comment }}</span>
+      {% if oa.unsupported_claims %}<ul>{% for c in oa.unsupported_claims %}<li><span class="sev {{ c.severity }}">{{ c.severity }}</span> « {{ c.claim }} » — {{ c.issue }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+    <form method="post" action="/jobs/{{ job.id }}/outreach/save">
+      <textarea name="outreach_md" class="editor" rows="10" data-count>{{ job.outreach_md }}</textarea>
+      <div class="row">
+        <button type="button" class="btn" data-copy="outreach_md">Copier le message</button>
+        <button class="btn ghost">Enregistrer les modifications</button>
+        <span class="muted small" data-count-out></span>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

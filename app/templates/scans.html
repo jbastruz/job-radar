@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Scans — Job Radar{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Historique des scans</h2>
+  <p class="muted small">{% if next_run %}Prochain scan automatique : {{ next_run }}.{% else %}Scan automatique désactivé (voir Réglages).{% endif %}
+  <form method="post" action="/score-pending" class="inline"><input type="hidden" name="back" value="/scans"><button class="btn small ghost">Scorer les offres en attente</button></form></p>
+  {% for s in scans %}
+  <details id="scan-{{ s.id }}" {{ 'open' if loop.first }}>
+    <summary><span class="pill {{ s.status }}">{{ s.status }}</span> <b>{{ s.started_at[:16] | replace('T',' ') }}</b> ({{ s.trigger }}) — {{ s.found }} vues · {{ s.inserted }} nouvelles · {{ s.filtered }} hors préfiltre · {{ s.scored }} scorées · {{ s.shortlisted }} shortlist{% if s.finished_at %} · fini {{ s.finished_at[11:16] }}{% endif %}</summary>
+    <pre class="log">{{ s.log }}</pre>
+  </details>
+  {% else %}<p class="muted">Aucun scan. Clique sur « Scanner maintenant ».</p>{% endfor %}
+</div>
+{% endblock %}

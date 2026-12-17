@@ -1,0 +1,17 @@
+# ~/.config/systemd/user/job-radar.service
+# Job Radar — veille d'offres IA + génération de candidatures (FastAPI/uvicorn sur 127.0.0.1:8765).
+# Service utilisateur (pas de sudo) : loginctl enable-linger est déjà actif pour jbastruz.
+[Unit]
+Description=Job Radar — veille offres IA (127.0.0.1:8765)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/home/jbastruz/01-Projets/job-radar
+ExecStart=/home/jbastruz/01-Projets/job-radar/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5s
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

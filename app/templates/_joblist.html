@@ -1,0 +1,34 @@
+{% macro joblist(jobs) %}
+<table class="tbl jobs desk-table">
+  <thead><tr><th>Score</th><th>Poste</th><th>Entreprise</th><th>Lieu</th><th>Source</th><th>Publiée</th><th>Statut</th></tr></thead>
+  <tbody>
+  {% for j in jobs %}
+  <tr>
+    <td>{% if j.score is not none %}<span class="score s{{ (j.score // 10) * 10 }}">{{ j.score }}</span>{% else %}<span class="score none">–</span>{% endif %}</td>
+    <td><a class="title" href="/jobs/{{ j.id }}">{{ j.title }}</a>{% if j.score_json and j.score_json.verdict %}<div class="muted small clamp">{{ j.score_json.verdict }}</div>{% endif %}</td>
+    <td>{{ j.company }}{% if j.recruiter_name or j.recruiter_email %} <span class="muted small" title="Contact RH : {{ j.recruiter_name or j.recruiter_email }}">👤</span>{% elif j.recruiter_json and j.recruiter_json.web and j.recruiter_json.web.contacts %} <span class="muted small" title="{{ j.recruiter_json.web.contacts | length }} contact(s) RH trouvé(s) sur le web — à retenir dans la fiche">👤 {{ j.recruiter_json.web.contacts | length }}</span>{% endif %}</td>
+    <td class="muted">{{ j.location }}</td>
+    <td class="muted small">{{ SOURCE_LABELS.get(j.source, j.source) }}</td>
+    <td class="muted small">{{ j.published_at or '' }}</td>
+    <td><span class="pill st-{{ j.status }}">{{ STATUS_LABELS.get(j.status, j.status) }}</span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">Rien ici pour l'instant.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<ul class="cards mob-cards">
+  {% for j in jobs %}
+  <li><a class="jobcard" href="/jobs/{{ j.id }}">
+    {% if j.score is not none %}<span class="score s{{ (j.score // 10) * 10 }}">{{ j.score }}</span>{% else %}<span class="score none">–</span>{% endif %}
+    <div class="jc-body">
+      <div class="jc-title">{{ j.title }}</div>
+      <div class="jc-meta">{{ j.company }}{% if j.location %} · {{ j.location }}{% endif %}{% if j.recruiter_name or j.recruiter_email %} · 👤{% elif j.recruiter_json and j.recruiter_json.web and j.recruiter_json.web.contacts %} · 👤 {{ j.recruiter_json.web.contacts | length }}{% endif %}</div>
+      {% if j.score_json and j.score_json.verdict %}<div class="jc-verdict">{{ j.score_json.verdict }}</div>{% endif %}
+      <div class="jc-foot"><span class="pill st-{{ j.status }}">{{ STATUS_LABELS.get(j.status, j.status) }}</span><span class="muted small">{{ SOURCE_LABELS.get(j.source, j.source) }}{% if j.published_at %} · {{ j.published_at[5:] }}{% endif %}</span></div>
+    </div>
+    <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+  </a></li>
+  {% else %}<li class="muted">Rien ici pour l'instant.</li>{% endfor %}
+</ul>
+{% endmacro %}

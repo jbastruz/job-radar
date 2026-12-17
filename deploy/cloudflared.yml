@@ -1,0 +1,14 @@
+# Tunnel Cloudflare dédié à Job Radar — jobs.resolvae.ch
+# visiteur → Cloudflare (TLS) → tunnel → uvicorn 127.0.0.1:8765 (l'app sert elle-même ses fichiers statiques).
+# L'authentification est gérée par l'app (mot de passe APP_PASSWORD dans .env) ; pour un second verrou,
+# ajouter une règle Cloudflare Access (Zero Trust) sur jobs.resolvae.ch.
+tunnel: 48f9b366-8639-462e-8e72-f82320ec46ab
+credentials-file: /home/jbastruz/.cloudflared/48f9b366-8639-462e-8e72-f82320ec46ab.json
+loglevel: info
+
+ingress:
+  - hostname: jobs.resolvae.ch
+    service: http://127.0.0.1:8765
+    originRequest:
+      httpHostHeader: jobs.resolvae.ch
+  - service: http_status:404

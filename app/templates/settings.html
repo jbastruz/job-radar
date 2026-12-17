@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Réglages — Job Radar{% endblock %}
+{% block content %}
+<form method="post" action="/settings" class="grid2 wide">
+  <div class="card">
+    <h2>Recherche</h2>
+    <label>Requêtes (une par ligne)<textarea name="queries" class="editor">{{ s.queries | join('\n') }}</textarea></label>
+    <label>Localisations jobup.ch<textarea name="locations_jobup" class="editor short">{{ s.locations_jobup | join('\n') }}</textarea></label>
+    <label>Localisations LinkedIn (format « Geneva, Switzerland »)<textarea name="locations_linkedin" class="editor short">{{ s.locations_linkedin | join('\n') }}</textarea></label>
+    <label>Villes swissdevjobs<textarea name="locations_swissdevjobs" class="editor short">{{ s.locations_swissdevjobs | join('\n') }}</textarea></label>
+    <fieldset><legend>Sources actives</legend>
+      {% for k, v in SOURCE_LABELS.items() %}<label class="check"><input type="checkbox" name="src_{{ k }}" {{ 'checked' if s.sources.get(k) }}> {{ v }}</label>{% endfor %}
+    </fieldset>
+    <div class="row3">
+      <label>Pages max / requête<input type="number" name="max_pages" min="1" max="10" value="{{ s.max_pages }}"></label>
+      <label>Âge max (jours)<input type="number" name="max_age_days" min="1" max="120" value="{{ s.max_age_days }}"></label>
+      <label>Scan auto toutes les (h, 0 = off)<input type="number" step="0.5" name="scan_interval_hours" min="0" max="168" value="{{ s.scan_interval_hours }}"></label>
+    </div>
+    <p class="muted small">{% if next_run %}Prochain scan : {{ next_run }}{% endif %}</p>
+  </div>
+  <div class="card">
+    <h2>Sélection & IA</h2>
+    <label>Mots-clés du préfiltre (un par ligne ; au moins un requis dans titre + description)<textarea name="prefilter_keywords" class="editor">{{ s.prefilter_keywords | join('\n') }}</textarea></label>
+    <div class="row3">
+      <label>Seuil shortlist auto<input type="number" name="shortlist_threshold" min="0" max="100" value="{{ s.shortlist_threshold }}"></label>
+      <label>Offres scorées max / scan<input type="number" name="max_scored_per_scan" min="1" max="500" value="{{ s.max_scored_per_scan }}"></label>
+      <label>Langue par défaut<select name="default_language">{% for l in ('fr','en','de') %}<option value="{{ l }}" {{ 'selected' if s.default_language == l }}>{{ l }}</option>{% endfor %}</select></label>
+    </div>
+    <label>Modèle de scoring (OpenRouter)<input name="model_scoring" value="{{ s.model_scoring }}"></label>
+    <label>Modèle de génération CV / lettre<input name="model_generation" value="{{ s.model_generation }}"></label>
+    <fieldset><legend>Couleur d'accent du CV et de la lettre</legend>
+      <div class="row" style="margin-top:0">
+        <input type="color" name="cv_accent" value="{{ s.cv_accent }}" id="cv-accent" title="Couleur d'accent">
+        {% for hex, name in CV_ACCENT_PRESETS %}<button type="button" class="btn small swatch" style="--sw: {{ hex }}" onclick="document.getElementById('cv-accent').value='{{ hex }}'"><span></span>{{ name }}</button>{% endfor %}
+        <a class="btn ghost small" href="/profile/preview-cv" target="_blank">Aperçu du CV ↗</a>
+      </div>
+      <p class="muted small">Une seule couleur, réservée au nom, aux titres et aux filets ; le texte reste noir sur blanc (lisibilité ATS). Les presets ont un contraste ≥ 7:1 et restent distincts pour les daltoniens. Une couleur trop claire (contraste &lt; 4.5:1) est refusée.</p>
+    </fieldset>
+    <p class="muted small">Exemples : google/gemini-3.8-flash (scoring, ~0,4 ct/offre), openai/gpt-5.4 (génération), anthropic/claude-sonnet-5.5 (référence), anthropic/claude-haiku-4.5 (économique). Tout modèle OpenRouter fonctionne ; la température et l’effort de raisonnement sont adaptés automatiquement.</p>
+    <fieldset><legend>Suivi des candidatures & rappels de relance</legend>
+      <div class="row3">
+        <label>Relancer après (jours)<input type="number" name="followup_days" min="1" max="60" value="{{ s.followup_days }}"></label>
+        <label>Heure de vérification (Zurich)<input type="number" name="followup_hour" min="0" max="23" value="{{ s.followup_hour }}"></label>
+        <label>E-mail destinataire des rappels<input type="email" name="notify_email" value="{{ s.notify_email }}" placeholder="{{ smtp_from or 'SMTP non configuré' }}"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="followup_email" {{ 'checked' if s.followup_email }}> envoyer un e-mail récapitulatif quand des relances sont dues</label>
+      <label class="check"><input type="checkbox" name="auto_find_recruiter" {{ 'checked' if s.auto_find_recruiter }}> chercher automatiquement les contacts RH au passage en <b>shortlist</b> (scan, re-scoring, statut manuel) et à « Candidature envoyée »</label>
+      <label class="check"><input type="checkbox" name="recruiter_web" {{ 'checked' if s.recruiter_web }}> compléter l'analyse de l'annonce (~1 ct) par une <b>recherche web</b> des recruteurs / RH de l'entreprise (LinkedIn, site carrières ; moteur Exa via OpenRouter, ~0,4 ct par résultat)</label>
+      <label class="check"><input type="checkbox" name="recruiter_emails" {{ 'checked' if s.recruiter_emails }}> <b>déduire l'e-mail</b> des contacts trouvés à partir du format d'adresse de l'entreprise (2e recherche web ~1 ct ; l'adresse est marquée « déduite », jamais vérifiée par SMTP)</label>
+      <label style="max-width:16rem">Résultats web par recherche (1-10)<input type="number" name="recruiter_web_results" min="1" max="10" value="{{ s.recruiter_web_results or 5 }}"></label>
+      <p class="muted small" style="margin:.2rem 0 0">Les contacts trouvés sur le web sont proposés dans la fiche (section « Contacts RH ») avec leur source ; rien n'est inventé, tu choisis lequel retenir. Une recherche web n'est pas lancée si le crédit OpenRouter est inférieur à 0,30 $.</p>
+      <p class="muted small" style="margin:.4rem 0 0">
+        {% if email_ok %}SMTP configuré (expéditeur {{ smtp_from }}). {% if next_check %}Prochaine vérification : {{ next_check }}.{% endif %}
+        {% else %}<b>SMTP non configuré</b> : renseigne SMTP_HOST / SMTP_USER / SMTP_PASSWORD dans <code>.env</code> puis redémarre le service. Les rappels restent visibles dans l'app (badge « Relances »).{% endif %}
+      </p>
+    </fieldset>
+    <button class="btn primary">Enregistrer</button>
+  </div>
+</form>
+{% if email_ok %}<form method="post" action="/settings/test-email" class="row"><button class="btn ghost small">Envoyer un e-mail de test à {{ s.notify_email or smtp_from }}</button></form>{% endif %}
+<form method="post" action="/logout" class="mob row"><button class="btn ghost" style="width:100%;justify-content:center">Se déconnecter</button></form>
+{% endblock %}

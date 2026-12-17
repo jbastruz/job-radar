@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_joblist.html" import joblist %}
+{% block title %}Offres — Job Radar{% endblock %}
+{% block content %}
+<div class="statusbar">
+  <a href="/jobs?max_days={{ f.max_days }}" class="{{ 'on' if not f.status }}">Actives</a>
+  {% for key, label in STATUSES %}{% if counts.get(key) %}<a href="/jobs?status={{ key }}&max_days={{ f.max_days }}" class="{{ 'on' if f.status == key }}">{{ label }} <b>{{ counts[key] }}</b></a>{% endif %}{% endfor %}
+</div>
+{% if f.status == 'shortlisted' %}
+<div class="row" style="margin:-.2rem 0 .6rem">
+  {% if contacts_running %}<span class="pill live">recherche de contacts RH en cours ({{ contacts_running }} offre{{ 's' if contacts_running > 1 }})</span>{% endif %}
+  {% if contacts_pending %}
+  <form method="post" action="/recruiters/find-shortlist" class="inline"><input type="hidden" name="back" value="/jobs?status=shortlisted"><button class="btn small accent">👤 Chercher les contacts RH et e-mails des {{ contacts_pending }} offre{{ 's' if contacts_pending > 1 }} à compléter (IA + web, ~{{ '%.2f' % (contacts_pending * 0.03) }} $)</button></form>
+  {% elif not contacts_running %}<span class="muted small">👤 Toutes les offres en shortlist ont un contact RH ou une recherche web effectuée.</span>{% endif %}
+</div>
+{% endif %}
+<form class="filters card" method="get" action="/jobs">
+  <input type="hidden" name="status" value="{{ f.status }}">
+  <input type="hidden" name="max_days" value="{{ f.max_days }}">
+  <input type="search" name="q" placeholder="Rechercher (titre, entreprise, texte)" value="{{ f.q }}" enterkeyhint="search">
+  <div class="seg" role="group" aria-label="Fraîcheur">
+    {% for d, label in [(0, 'Toutes dates'), (7, '< 1 semaine'), (14, '< 2 semaines')] %}
+    <button type="submit" name="max_days" value="{{ d }}" class="{{ 'on' if f.max_days == d }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+  <details class="morefilters" {{ 'open' if f.source or f.min_score or f.sort != 'score' }}>
+    <summary class="btn small ghost">Filtres</summary>
+    <div class="row">
+      <select name="source"><option value="">Toutes sources</option>{% for k, v in SOURCE_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if f.source == k }}>{{ v }}</option>{% endfor %}</select>
+      <select name="min_score"><option value="0">Score min.</option>{% for s in (50, 60, 70, 80, 90) %}<option value="{{ s }}" {{ 'selected' if f.min_score == s }}>≥ {{ s }}</option>{% endfor %}</select>
+      <select name="sort">{% for k, v in [('score','Tri : score'),('date','Tri : date de publication'),('updated','Tri : dernière activité'),('company','Tri : entreprise')] %}<option value="{{ k }}" {{ 'selected' if f.sort == k }}>{{ v }}</option>{% endfor %}</select>
+    </div>
+  </details>
+  <button class="btn">Filtrer</button>
+  <span class="muted small count">{{ jobs | length }} offres</span>
+</form>
+<div class="card list">{{ joblist(jobs) }}</div>
+{% endblock %}
